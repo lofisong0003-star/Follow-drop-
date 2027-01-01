@@ -14,6 +14,8 @@ export async function GET(request) {
 
 export async function POST(request) {
   const body = await request.json().catch(() => ({}));
+  console.log("WEBHOOK BODY:", JSON.stringify(body));
+
   const accessToken = process.env.IG_ACCESS_TOKEN;
 
   try {
@@ -24,13 +26,18 @@ export async function POST(request) {
         if (change.field === "comments") {
           const commentId = change.value?.id;
           const text = (change.value?.text || "").toUpperCase();
+          console.log("COMMENT:", { commentId, text, hasToken: Boolean(accessToken), isIG: accessToken?.startsWith("IG") });
 
           if (commentId && accessToken && text.includes("LINK")) {
             const replyText =
               "Thanks for commenting! Ye raha aapka link: https://follow-drop.vercel.app";
 
-            await fetch(
-              `https://graph.facebook.com/v21.0/me/messages?access_token=${encodeURIComponent(accessToken)}`,
+            const host = accessToken.startsWith("IG")
+              ? "https://graph.instagram.com"
+              : "https://graph.facebook.com";
+
+            const res = await fetch(
+              `${host}/v21.0/me/messages?access_token=${encodeURIComponent(accessToken)}`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -40,6 +47,8 @@ export async function POST(request) {
                 }),
               }
             );
+            const resText = await res.text();
+            console.log("DM RESPONSE:", res.status, resText);
           }
         }
       }
