@@ -14,7 +14,39 @@ export async function GET(request) {
 
 export async function POST(request) {
   const body = await request.json().catch(() => ({}));
-  console.log("Instagram Webhook Event:", JSON.stringify(body));
+  const accessToken = process.env.IG_ACCESS_TOKEN;
+
+  try {
+    const entries = body.entry || [];
+    for (const entry of entries) {
+      const changes = entry.changes || [];
+      for (const change of changes) {
+        if (change.field === "comments") {
+          const commentId = change.value?.id;
+          const text = (change.value?.text || "").toUpperCase();
+
+          if (commentId && accessToken && text.includes("LINK")) {
+            const replyText =
+              "Thanks for commenting! Ye raha aapka link: https://follow-drop.vercel.app";
+
+            await fetch(
+              `https://graph.facebook.com/v21.0/me/messages?access_token=${encodeURIComponent(accessToken)}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  recipient: { comment_id: commentId },
+                  message: { text: replyText },
+                }),
+              }
+            );
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Webhook error:", err);
+  }
 
   return new Response(JSON.stringify({ ok: true }), {
     status: 200,
