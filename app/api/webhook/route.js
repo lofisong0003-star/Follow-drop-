@@ -21,14 +21,15 @@ export async function POST(request) {
   try {
     const entries = body.entry || [];
     for (const entry of entries) {
+      const igAccountId = entry.id;
       const changes = entry.changes || [];
       for (const change of changes) {
         if (change.field === "comments") {
           const commentId = change.value?.id;
           const text = (change.value?.text || "").toUpperCase();
-          console.log("COMMENT:", { commentId, text, hasToken: Boolean(accessToken), isIG: accessToken?.startsWith("IG") });
+          console.log("COMMENT:", { igAccountId, commentId, text, hasToken: Boolean(accessToken) });
 
-          if (commentId && accessToken && text.includes("LINK")) {
+          if (igAccountId && commentId && accessToken && text.includes("LINK")) {
             const replyText =
               "Thanks for commenting! Ye raha aapka link: https://follow-drop.vercel.app";
 
@@ -37,7 +38,7 @@ export async function POST(request) {
               : "https://graph.facebook.com";
 
             const res = await fetch(
-              `${host}/v21.0/me/messages?access_token=${encodeURIComponent(accessToken)}`,
+              `${host}/v21.0/${igAccountId}/messages?access_token=${encodeURIComponent(accessToken)}`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
