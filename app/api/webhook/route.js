@@ -23,21 +23,37 @@ export async function POST(request) {
     for (const entry of entries) {
       const igAccountId = entry.id;
       const changes = entry.changes || [];
+
       for (const change of changes) {
         if (change.field === "comments") {
           const commentId = change.value?.id;
+          const senderId = change.value?.from?.id;
           const text = (change.value?.text || "").toUpperCase();
-          console.log("COMMENT:", { igAccountId, commentId, text, hasToken: Boolean(accessToken) });
+
+          console.log("COMMENT:", { igAccountId, senderId, commentId, text });
 
           if (igAccountId && commentId && accessToken && text.includes("LINK")) {
-            const replyText =
-              "Thanks for commenting! Ye raha aapka link: https://follow-drop.vercel.app";
-
             const host = accessToken.startsWith("IG")
               ? "https://graph.instagram.com"
               : "https://graph.facebook.com";
 
-            const res = await fetch(
+            // 1. Follow status check
+            let isFollowing = false;
+            if (senderId) {
+              const followRes = await fetch(
+                `${host}/v21.0/${senderId}?fields=is_user_follow_business&access_token=${encodeURIComponent(accessToken)}`
+              );
+              const followData = await followRes.json().catch(() => ({}));
+              console.log("FOLLOW CHECK:", followRes.status, JSON.stringify(followData));
+              isFollowing = followData.is_user_follow_business === true;
+            }
+
+            // 2. Follow ke hisaab se DM message
+            const replyText = isFollowing
+              ? "Thanks for following! Ye raha aapka link: https://follow-drop.vercel.app"
+              : "Pehle @sahil_ro_c ko follow karo! Follow karne ke baad dubara LINK comment karo, main turant link bhej dunga 🙌";
+
+            const dmRes = await fetch(
               `${host}/v21.0/${igAccountId}/messages?access_token=${encodeURIComponent(accessToken)}`,
               {
                 method: "POST",
@@ -48,8 +64,8 @@ export async function POST(request) {
                 }),
               }
             );
-            const resText = await res.text();
-            console.log("DM RESPONSE:", res.status, resText);
+            const dmText = await dmRes.text();
+            console.log("DM RESPONSE:", dmRes.status, dmText);
           }
         }
       }
